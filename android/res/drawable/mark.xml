@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="72dp" android:height="72dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#111111" android:pathData="M0,0H100V100H0Z"/>
+    <!-- Bar and plates -->
+    <path android:fillColor="#ffffff" android:pathData="M2,18H98V24H2Z M5,12H10V30H5Z M12,7H19V35H12Z M81,7H88V35H81Z M90,12H95V30H90Z"/>
+    <!-- Raised arms, paws and ears -->
+    <path android:fillColor="#ffffff" android:pathData="M24,27V17Q24,11 30,11Q36,11 36,17V24L30,29L23,44L17,39Z M76,27V17Q76,11 70,11Q64,11 64,17V24L70,29L77,44L83,39Z M25,66C0,62 5,26 28,31Q36,32 40,40Q50,36 60,40Q64,32 72,31C95,26 100,62 75,66L62,84Q50,98 38,84Z"/>
+    <path android:fillColor="#111111" android:pathData="M24,56C10,55 14,34 27,39Q33,41 33,45Z M76,56C90,55 86,34 73,39Q67,41 67,45Z M28,54L44,60Q43,72 36,66Z M72,54L56,60Q57,72 64,66Z M43,76Q43,72 50,72Q57,72 57,76L50,82Z"/>
+    <path android:strokeColor="#ffffff" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M11,71L32,74 M15,83L34,79 M89,71L68,74 M85,83L66,79"/>
+</vector>

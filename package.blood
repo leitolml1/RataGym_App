@@ -1,0 +1,6 @@
+Package {
+    name: "ratagym"
+    version: "0.3.0"
+    entry: "ratagym.main"
+    ffi: Ffi { symbols: ["workout_apply"] }
+}

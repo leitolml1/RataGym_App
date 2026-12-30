@@ -1,0 +1,224 @@
+namespace ratagym
+
+// Masses use hundredths of a kilogram. Times use Unix seconds.
+@derive(std.Json)
+pub struct Entry {
+    id: str
+    kg100: u64
+    reps: u64
+    // Planned rest after the set. 601 marks an unknown value from v0.2.
+    pause: u64
+}
+
+@derive(std.Json)
+pub struct Workout {
+    title: str
+    plan: Vec<str>
+    started: u64
+    ended: u64
+    seconds: u64
+    rest: u64
+    volume: u64
+    reps: u64
+    body100: u64
+    sets: Vec<Entry>
+}
+
+@derive(std.Json)
+pub struct Request {
+    state: Workout
+    action: str
+    id: str
+    a: u64
+    b: u64
+    now: u64
+    slot: u64
+    pause: u64
+}
+
+// Keep time already spent resting. Expired or skipped timers stay stopped.
+fn adjust_timer(mut w: Workout, pause: u64, now: u64) {
+    if w.rest > now {
+        let remaining = w.rest - now
+        let elapsed = w.seconds - std.num.min(remaining, w.seconds)
+        w.rest = if pause > elapsed { now + (pause - elapsed) } else { 0u64 }
+    }
+    w.seconds = pause
+}
+
+fn totals(mut w: Workout) {
+    w.reps = 0
+    w.volume = 0
+    for e in w.sets {
+        w.reps += e.reps
+        w.volume += e.reps * e.kg100
+    }
+}
+
+// Corrections may target completed sessions. Never change their dates or restart a timer.
+fn correct(mut w: Workout, slot: u64, id: str, mass: u64, reps: u64, pause: u64, now: u64) -> bool {
+    if slot >= w.sets.len() || w.sets[slot].id != id || w.started == 0 { return false }
+    if mass > 200000 || reps == 0 || reps > 9999 || pause > 601 { return false }
+    if pause == 601 && w.sets[slot].pause != 601 { return false }
+    if w.ended == 0 && slot + 1 == w.sets.len() && pause != w.sets[slot].pause && pause <= 600 {
+        adjust_timer(mut w, pause, now)
+    }
+    w.sets[slot] = Entry { id: id.clone(), kg100: mass, reps, pause }
+    totals(mut w)
+    true
+}
+
+fn update(mut w: Workout, action: str, id: str, a: u64, b: u64, now: u64) -> bool {
+    if w.ended != 0 || now == 0 || w.plan.len() > 100 || w.seconds > 600 { return false }
+    if action == "start" {
+        if w.started != 0 || !w.sets.is_empty() || w.plan.is_empty() { return false }
+        w.started = now
+    } else {
+        if w.started == 0 { return false }
+        if action == "add" {
+            if id.is_empty() || w.plan.contains(id) || w.plan.len() >= 100 { return false }
+            w.plan.push(id.clone())
+        } else if action == "log" {
+            if !w.plan.contains(id) || a > 200000 || b < 1 || b > 9999 || w.sets.len() >= 1000 { return false }
+            w.sets.push(Entry { id: id.clone(), kg100: a, reps: b, pause: w.seconds })
+            w.rest = if w.seconds == 0 { 0u64 } else { now + w.seconds }
+        } else if action == "remove" {
+            if a >= w.sets.len() { return false }
+            let fresh = Vec.new<Entry>()
+            for i in 0u64..w.sets.len() {
+                if i != a {
+                    let e = w.sets[i]
+                    fresh.push(Entry { id: e.id.clone(), kg100: e.kg100, reps: e.reps, pause: e.pause })
+                }
+            }
+            if a + 1 == w.sets.len() { w.rest = 0 }
+            w.sets = move fresh
+        } else if action == "rest" {
+            if a > 600 { return false }
+            if w.rest > now && !w.sets.is_empty() {
+                let i = w.sets.len() - 1
+                if !id.is_empty() && w.sets[i].id != id { return true }
+                w.sets[i].pause = a
+            }
+            adjust_timer(mut w, a, now)
+        } else if action == "skip" {
+            w.rest = 0
+        } else if action == "finish" {
+            if w.sets.is_empty() { return false }
+            w.rest = 0
+            w.ended = std.num.max(now, w.started)
+        } else {
+            return false
+        }
+    }
+    totals(mut w)
+    true
+}
+
+fn process(input: str) -> str fails { std.json.Bad } {
+    let q = std.json.decode<Request>(input)?
+    if q.action == "correct" {
+        if !correct(mut q.state, q.slot, q.id, q.a, q.b, q.pause, q.now) { return "" }
+    } else if !update(mut q.state, q.action, q.id, q.a, q.b, q.now) { return "" }
+    std.json.encode<Workout>(q.state)
+}
+
+@export("workout_apply")
+pub fn workout_apply(input: [u8], mut output: [u8]) -> u64 {
+    let raw = try { std.text.from_utf8_slice(input)? } catch { std.Malformed { .. } => { return 0u64 } }
+    let answer = try { process(raw)? } catch { std.json.Bad { .. } => { return 0u64 } }
+    if answer.len() > output.len() { return 0u64 }
+    for i in 0u64..answer.len() { output[i] = answer.byte(i) }
+    answer.len()
+}
+
+pub fn main() -> u8 { 0u8 }
+
+fn demo() -> Workout {
+    Workout { title: "Día 1", plan: ["curl"], started: 0, ended: 0, seconds: 90, rest: 0, volume: 0, reps: 0, body100: 0, sets: [] }
+}
+
+test "workout lifecycle, precision and editing" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 10)
+    assert !update(mut w, "finish", "", 0, 0, 12)
+    assert update(mut w, "log", "curl", 1225, 8, 30)
+    assert w.volume == 9800 && w.rest == 120
+    assert update(mut w, "add", "press", 0, 0, 34)
+    assert update(mut w, "log", "press", 0, 10, 100)
+    assert correct(mut w, 0, "curl", 1000, 10, 90, 103)
+    assert w.volume == 10000 && w.reps == 20 && w.rest == 190
+    assert update(mut w, "remove", "", 0, 0, 104)
+    assert w.volume == 0 && w.reps == 10
+    assert update(mut w, "finish", "", 0, 0, 110)
+    assert w.ended == 110 && w.rest == 0
+    assert !update(mut w, "log", "press", 1000, 5, 120)
+}
+
+test "reject invalid sets and duplicates" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 1)
+    assert !update(mut w, "add", "curl", 0, 0, 3)
+    assert !update(mut w, "log", "curl", 100, 0, 3)
+    assert !update(mut w, "log", "curl", 200001, 10, 3)
+    assert !update(mut w, "log", "other", 100, 10, 3)
+    assert !update(mut w, "remove", "", 0, 0, 4)
+    assert w.sets.is_empty()
+}
+
+test "json transport and timer" {
+    let request = Request { state: demo(), action: "start", id: "", a: 0, b: 0, now: 100, slot: 0, pause: 0 }
+    let w = std.json.decode<Workout>(process(std.json.encode<Request>(request))?)?
+    assert w.title == "Día 1" && w.started == 100
+    assert update(mut w, "log", "curl", 500, 15, 120)
+    assert update(mut w, "rest", "", 60, 0, 150)
+    assert w.rest == 180
+    assert update(mut w, "skip", "", 0, 0, 151)
+    assert w.rest == 0
+}
+
+test "rest settings, zero timer and invalid cooldown" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 15)
+    assert update(mut w, "rest", "", 150, 0, 30)
+    assert update(mut w, "log", "curl", 5250, 10, 40)
+    assert w.rest == 190 && w.volume == 52500
+    assert !update(mut w, "rest", "", 601, 0, 50)
+    assert w.rest == 190
+    assert update(mut w, "rest", "", 0, 0, 60)
+    assert update(mut w, "log", "curl", 5500, 10, 70)
+    assert w.rest == 0 && w.volume == 107500
+    assert update(mut w, "remove", "", 1, 0, 90)
+    assert w.volume == 52500 && w.reps == 10
+}
+
+test "edit a past set without losing dates, order or other records" {
+    let w = demo()
+    w.body100 = 7500
+    assert update(mut w, "start", "", 0, 0, 1)
+    assert update(mut w, "log", "curl", 1000, 5, 12)
+    assert update(mut w, "log", "curl", 2500, 8, 140)
+    assert update(mut w, "finish", "", 0, 0, 150)
+    assert !correct(mut w, 2, "curl", 1200, 1, 30, 160)
+    assert !correct(mut w, 0, "press", 1200, 1, 30, 160)
+    assert !correct(mut w, 0, "curl", 1200, 0, 30, 160)
+    assert !correct(mut w, 0, "curl", 1200, 3, 601, 160)
+    assert correct(mut w, 0, "curl", 1250, 4, 120, 180)
+    assert w.volume == 25000 && w.reps == 12 && w.sets[0].pause == 120
+    assert w.sets[1].pause == 90 && w.sets[1].kg100 == 2500
+    assert w.rest == 0 && w.ended == 150 && w.body100 == 7500
+}
+
+test "rest belongs to its own exercise and preserves elapsed time" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 1)
+    assert update(mut w, "log", "curl", 500, 8, 10)
+    assert update(mut w, "rest", "press", 130, 0, 30)
+    assert w.rest == 100 && w.sets[0].pause == 90
+    assert update(mut w, "rest", "curl", 120, 0, 35)
+    assert w.rest == 130 && w.sets[0].pause == 120
+    assert correct(mut w, 0, "curl", 500, 8, 15, 40)
+    assert w.rest == 0
+    assert correct(mut w, 0, "curl", 500, 8, 120, 45)
+    assert w.rest == 0
+}
