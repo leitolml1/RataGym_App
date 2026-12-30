@@ -12,6 +12,7 @@ import org.json.*;
 
 import java.util.*;
 import static com.ratagym.app.Engine.*;
+import static com.ratagym.app.RoutineExercises.*;
 
 public final class MainActivity extends TrainingForms {
     TextView elapsed, countdown, restLabel;
@@ -80,6 +81,23 @@ public final class MainActivity extends TrainingForms {
     ColorMatrix mono(){ ColorMatrix m=new ColorMatrix();m.setSaturation(0);return m; }
     static String exercises(int n) {return n+(n==1?" ejercicio":" ejercicios");}
     static String series(int n) {return n+(n==1?" serie":" series");}
+    void dayPlans(int day){
+        List<Integer> indices=new ArrayList<>();
+        List<String> names=new ArrayList<>();
+        for(int i=0;i<gym.routines.length();i++){
+            JSONObject p=gym.routines.optJSONObject(i);
+            if(scheduled(p.optInt("days"),day)){
+                indices.add(i);names.add(p.optString("title"));
+            }
+        }
+        if(indices.isEmpty()){newRoutine(day);return;}
+        names.add("＋  Crear otra rutina");
+        new AlertDialog.Builder(this).setTitle(DAYS[day])
+            .setItems(names.toArray(new String[0]),(dialog,i)->{
+                if(i==indices.size())newRoutine(day);
+                else routine(indices.get(i));
+            }).setNegativeButton("Cancelar",null).show();
+    }
     void home(){
         page(null);
         LinearLayout top=row(body);
@@ -90,10 +108,18 @@ public final class MainActivity extends TrainingForms {
         action(top,"info","Acerca de RataGym",this::about);
         space(body,18);
         LinearLayout dates=row(body);
-        Calendar c=Calendar.getInstance();c.add(Calendar.DATE,-((c.get(Calendar.DAY_OF_WEEK)+5)%7));
+        int count=gym.routines.length();
+        int[] masks=new int[count];int planned=0;
+        for(int i=0;i<count;i++){
+            masks[i]=gym.routines.optJSONObject(i).optInt("days");
+            planned|=masks[i];
+        }
+        Calendar c=Calendar.getInstance();int todayIndex=weekday(c.get(Calendar.DAY_OF_WEEK));
+        c.add(Calendar.DATE,-todayIndex);
         Set<String> done=new HashSet<>();
         for(int i=0;i<gym.history.length();i++)done.add(date(gym.history.optJSONObject(i).optLong("ended"),"yyyyMMdd"));
-        for(String day:new String[]{"L","M","X","J","V","S","D"}){
+        for(int i=0;i<7;i++){
+            int dayIndex=i;String day=SHORT[i];
             LinearLayout item=flex(dates);item.setGravity(Gravity.CENTER);
             String key=date(c.getTimeInMillis()/1000,"yyyyMMdd");
             boolean today=key.equals(date(now(),"yyyyMMdd"));
@@ -101,24 +127,28 @@ public final class MainActivity extends TrainingForms {
             TextView num=add(item,text(""+c.get(Calendar.DATE),15,today?INK:TEXT,true),34,34);
             num.setGravity(Gravity.CENTER);num.setBackground(bg(today?ACCENT:CARD,18));
             space(item,4);add(item,new View(this),5,5).setBackground(bg(done.contains(key)?ACCENT:Color.TRANSPARENT,3));
+            if(scheduled(planned,i) && !today){
+                GradientDrawable outline=bg(CARD,18);outline.setStroke(dp(1),TEXT);num.setBackground(outline);
+            }
+            item.setContentDescription(DAYS[i]+(scheduled(planned,i)?", ver rutinas":", crear rutina"));
+            click(item,()->dayPlans(dayIndex));
             c.add(Calendar.DATE,1);
         }
         space(body,16);
         boolean ongoing=gym.active!=null;
-        int count=gym.routines.length();
-        int featured=count==0?-1:gym.history.length()%count;
+        int featured=featured(masks,todayIndex,gym.history.length());
         JSONObject routine=ongoing?gym.currentPlan:featured<0?null:gym.routines.optJSONObject(featured);
-        String title=routine==null?"Tu rutina":routine.optString("title");
-        Runnable go=ongoing?this::session:routine==null?()->editor(-1):()->start(routine);
-        FrameLayout hero=add(body,new FrameLayout(this),F,W);
-        GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xfffafafa,0xffcecece});
-        fill.setCornerRadius(dp(24));hero.setBackground(fill);hero.setClipToOutline(true);
-        View pattern=new View(this){
-            protected void onDraw(Canvas canvas){
+        String title=routine==null?DAYS[todayIndex]:routine.optString("title");
+        Runnable go=ongoing?this::session:routine==null?()->newRoutine(todayIndex):()->start(routine);
+        FrameLayout hero=add(body,new FrameLayout(this){
+            @Override protected void dispatchDraw(Canvas canvas){
                 Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(0x32ffffff);p.setStrokeWidth(dp(18));
                 for(int i=0;i<5;i++)canvas.drawLine(getWidth()-dp(i*30),0,getWidth()-dp(90+i*30),getHeight(),p);
-            }};
-        hero.addView(pattern,new FrameLayout.LayoutParams(F,F));
+                super.dispatchDraw(canvas);
+            }
+        },F,W);
+        GradientDrawable fill=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xfffafafa,0xffcecece});
+        fill.setCornerRadius(dp(24));hero.setBackground(fill);hero.setClipToOutline(true);
         ImageView art=new ImageView(this);
         String pic=featured==2?"everkinetic-485":featured==1?"wger-91":"everkinetic-42";
         if(routine!=null){
@@ -138,15 +168,17 @@ public final class MainActivity extends TrainingForms {
         TextView heading=title(copy,title,34);heading.setTextColor(INK);heading.setMaxLines(2);
         heading.setEllipsize(TextUtils.TruncateAt.END);heading.setPadding(0,0,dp(125),0);heading.setLetterSpacing(-.035f);
         space(copy,4);
-        add(copy,text(routine==null?"Empezá desde cero":exercises(routine.optJSONArray("ids").length()),14,INK,false),W,W);
+        add(copy,text(routine==null?"Sin rutina asignada":exercises(routine.optJSONArray("ids").length()),14,INK,false),W,W);
         space(copy,24);
         LinearLayout cta=add(copy,box(true),W,47);cta.setBackground(bg(INK,15));pad(cta,15,0);
         add(cta,icon("play",ACCENT),18,18);space(cta,7);add(cta,text(ongoing?"Continuar":routine==null?"Crear rutina":"Empezar",15,TEXT,true),W,W);
         click(hero,go);
         space(body,18);
         LinearLayout section=row(body);add(section,text("Mis rutinas",21,TEXT,true),0,46,1);
-        link(section,"＋ Nueva",()->editor(-1));
+        add(section,text(""+count,15,DIM,true),W,W);
         space(body,4);
+        add(body,btn("＋  Crear rutina",false,()->newRoutine(-1)),F,W);
+        space(body,12);
         String[] covers={"everkinetic-42","wger-91","everkinetic-485"};
         for(int i=0;i<count;i++) {
             int index=i;
@@ -156,6 +188,7 @@ public final class MainActivity extends TrainingForms {
             if(i<3 && contains(ids,covers[i])) cover=covers[i];
             thumb(item,cover,58);space(item,13);
             LinearLayout meta=flex(item);single(title(meta,p.optString("title"),17));space(meta,5);
+            if(masks[i]!=0){note(meta,days(masks[i])).setTextColor(TEXT);space(meta,3);}
             int total=0,duration=0;
             for(int j=0;j<ids.length();j++){
                 JSONObject target=goal(p,ids.optString(j));
@@ -175,7 +208,7 @@ public final class MainActivity extends TrainingForms {
     void about(){
         page(this::home);header("RataGym");space(body,16);
         title(body,"Tu registro local",22);
-        note(body,"Versión 0.5 · Motor Blood. Tus rutinas y entrenamientos se guardan en este dispositivo. Al desinstalar la app se borran.");
+        note(body,"Versión 0.6 · Motor Blood. Tus rutinas y entrenamientos se guardan en este dispositivo. Al desinstalar la app se borran.");
         space(body,24);title(body,"Ejercicios y licencias",20);space(body,8);
         TextView credits=note(body,"open-exercises-3d 1.2.0 (CC BY-SA 4.0), de wger, Everkinetic y exercises-dataset. Modelo de Z-Anatomy (Gauthier Kervyn) y BodyParts3D, © The Database Center for Life Science. Selección y formato en español adaptados para RataGym. Algunas traducciones son automáticas.\n\nhttps://github.com/yupipi93/open-exercises-3d");
         credits.setTextIsSelectable(true);
@@ -196,6 +229,7 @@ public final class MainActivity extends TrainingForms {
             JSONObject x=gym.catalog.get(ids.optString(i));
             zones.add(RoutineExercises.zone(x.optString("region"),x.optString("muscles")));
         }
+        space(body,10);label(body,days(p.optInt("days")));
         space(body,8);note(body,"Los números indican el orden de entrenamiento.");
         for(Map.Entry<String,List<Integer>> group:RoutineExercises.sections(zones).entrySet()){
             space(body,18);
@@ -218,11 +252,44 @@ public final class MainActivity extends TrainingForms {
             }
         }
         space(body,10);
+        add(body,btn("Duplicar rutina",false,()->{
+            draftIndex=-1;draft=copy(p);
+            String base=p.optString("title");
+            put(draft,"title",base.length()<=37?base+" (copia)":"Copia de rutina");
+            put(draft,"days",0);edit();
+        }),F,W);
         link(body,"Editar rutina",()->editor(index));
         add(footer(),btn("Empezar entrenamiento",true,()->start(p)),F,W);
     }
+    void newRoutine(int day){
+        draftIndex=-1;draft=plan(day<0?"":DAYS[day]);
+        if(day>=0)put(draft,"days",1<<day);
+        edit();
+    }
     void editor(int index) {
-        draftIndex=index;draft=index<0?plan(""):copy(gym.routines.optJSONObject(index));edit();
+        draftIndex=index;draft=copy(gym.routines.optJSONObject(index));edit();
+    }
+    void dayPicker(){
+        space(body,16);label(body,"Días de la semana");space(body,8);
+        LinearLayout buttons=row(body);
+        space(body,7);TextView status=note(body,days(draft.optInt("days")));
+        for(int i=0;i<7;i++){
+            int day=i;
+            LinearLayout cell=flex(buttons);cell.setGravity(Gravity.CENTER);
+            TextView t=add(cell,text(SHORT[i],15,TEXT,true),36,42);
+            t.setGravity(Gravity.CENTER);
+            Runnable refresh=()->{
+                boolean on=scheduled(draft.optInt("days"),day);
+                t.setTextColor(on?INK:TEXT);t.setBackground(bg(on?TEXT:TILE,13));
+                cell.setSelected(on);cell.setContentDescription(DAYS[day]);
+                status.setText(days(draft.optInt("days")));
+            };
+            click(cell,()->{
+                put(draft,"days",draft.optInt("days")^(1<<day));
+                refresh.run();
+            });
+            refresh.run();
+        }
     }
     void edit(){
         page(()->confirm("¿Salir sin guardar los cambios?","Salir",this::home));
@@ -231,6 +298,7 @@ public final class MainActivity extends TrainingForms {
         EditText name=add(body,input("Ej. Torso del lunes",draft.optString("title"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),F,W);
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(45)});
         watch(name,()->put(draft,"title",name.getText().toString()));
+        dayPicker();
         space(body,18);
         add(body,btn("＋  Añadir ejercicios",false,()->browse(1,true)),F,W);
         space(body,18);label(body,"Ejercicios en orden");space(body,8);
@@ -254,11 +322,17 @@ public final class MainActivity extends TrainingForms {
         })).setTextColor(RED);
         add(footer(),btn("Guardar rutina",true,()->{
             String title=draft.optString("title").trim();
-            if(title.isEmpty()){name.setError("Escribí un nombre");name.requestFocus();return;}
+            if(title.isEmpty() && draft.optInt("days")!=0)title=days(draft.optInt("days"));
+            if(title.isEmpty()){name.setError("Escribí un nombre o elegí un día");name.requestFocus();return;}
             if(ids.length()==0){toast("Añadí al menos un ejercicio");return;}
             put(draft,"title",title);
-            try{gym.routines.put(draftIndex<0?gym.routines.length():draftIndex,draft);}catch(JSONException e){throw new IllegalStateException(e);}
-            gym.savePlans();home();
+            if(draftIndex<0){
+                gym.routines.put(draft);
+                draftIndex=gym.routines.length()-1;
+            }else{
+                try{gym.routines.put(draftIndex,draft);}catch(JSONException e){throw new IllegalStateException(e);}
+            }
+            gym.savePlans();routine(draftIndex);toast("Rutina guardada");
         }),F,W);
     }
     void configure(JSONObject plan,String id,Runnable done) {

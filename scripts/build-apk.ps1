@@ -79,7 +79,7 @@ if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
 
 Write-Host "[4/6] aapt2 link"
 $baseApk = Join-Path $Build "base.apk"
-& $aapt2 link -o $baseApk -I $AndroidJar --manifest (Join-Path $Root "android\AndroidManifest.xml") --min-sdk-version 28 --target-sdk-version 36 --version-code 5 --version-name 0.5.0 $compiled
+& $aapt2 link -o $baseApk -I $AndroidJar --manifest (Join-Path $Root "android\AndroidManifest.xml") --min-sdk-version 28 --target-sdk-version 36 --version-code 6 --version-name 0.6.0 $compiled
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
 
 Write-Host "[5/6] add dex + native lib"

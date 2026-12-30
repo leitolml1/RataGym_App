@@ -4,7 +4,7 @@ Si solo querés usar la aplicación, seguí la [guía de instalación](INSTALACI
 
 ## Herramientas
 
-Estas son las versiones usadas para construir RataGym 0.5.0 en Windows x64.
+Estas son las versiones usadas para construir RataGym 0.6.0 en Windows x64.
 
 - Git, Python 3.14 y PowerShell 7.
 - [Blood](https://github.com/anomalyco/blood) 0.0.25, LLVM y herramientas de compilación de MSVC x64 con el SDK de Windows. Usá una terminal con el entorno de compilación x64 de Visual Studio cargado para las pruebas de escritorio.

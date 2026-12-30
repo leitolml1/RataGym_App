@@ -2,7 +2,7 @@
 
 Registrá tus series, controlá el descanso y compará tus marcas por ejercicio. RataGym funciona sin conexión y guarda el historial en tu teléfono.
 
-**[Descargar RataGym 0.5.0 para Android](RataGym.apk)** · [Guía de instalación](docs/INSTALACION.md) · [Compilar desde el código](docs/COMPILAR.md)
+**[Descargar RataGym 0.6.0 para Android](RataGym.apk)** · [Guía de instalación](docs/INSTALACION.md) · [Compilar desde el código](docs/COMPILAR.md)
 
 Android 9 o posterior · ARM64 · APK de prueba firmada · 42,5 MiB
 
@@ -16,7 +16,17 @@ Las capturas muestran datos de ejemplo del emulador. La pantalla de inicio corre
 
 ## Mis rutinas
 
-En **Nueva** o **Editar rutina**, tocá **Añadir ejercicios**. Tocá una fila o mantenela presionada para marcarla. Volvé a tocarla para quitarla de la selección. Podés buscar, cambiar de zona y abrir la técnica con el ícono de información sin perder lo marcado. El botón inferior indica cuántos ejercicios vas a añadir. Confirmá una sola vez y ajustá los objetivos de cada ejercicio desde el editor. Al terminar, tocá **Guardar rutina**.
+En **Entrenar**, tocá **＋ Crear rutina** debajo de **Mis rutinas**. Podés guardar varias sin reemplazar las anteriores. Para armar la del miércoles directamente, tocá la **X** del calendario. Si ya hay una asignada, elegí **Crear otra rutina**.
+
+Marcá uno o varios días para repetir la rutina cada semana. Sin días marcados, quedará disponible sin día fijo. Podés cambiar los días desde el lápiz del detalle. Para reutilizar ejercicios y objetivos, tocá **Duplicar rutina**, elegí un nombre y los días de la copia, y guardala. La original se mantiene intacta.
+
+<p align="center">
+  <img src="docs/img/crear.png" alt="Crear rutina con una rutina ya guardada" width="265">
+  &nbsp;
+  <img src="docs/img/miercoles.png" alt="Rutina del miércoles con dos ejercicios" width="265">
+</p>
+
+En el editor, tocá **Añadir ejercicios**. Tocá una fila o mantenela presionada para marcarla. Volvé a tocarla para quitarla de la selección. Podés buscar, cambiar de zona y abrir la técnica con el ícono de información sin perder lo marcado. El botón inferior indica cuántos ejercicios vas a añadir. Confirmá una sola vez y ajustá los objetivos de cada ejercicio desde el editor. Al terminar, tocá **Guardar rutina**.
 
 El detalle muestra las zonas musculares y las series totales por zona. Cada ejercicio aparece una vez, bajo la primera zona indicada por el catálogo. Los números conservan la posición en la que vas a entrenar, incluso si alternás zonas.
 
@@ -44,7 +54,7 @@ En el editor de rutinas podés elegir un **Peso inicial** por ejercicio. Dejalo 
 
 Si querés probar la app ahora, tocá **Empuje → Empezar entrenamiento**. También hay rutinas de tirón y piernas que podés editar. Para armar la tuya, buscá entre 550 ejercicios en español por nombre, músculo o equipo. Hay 514 animaciones WebP de un modelo 3D. La escalera eléctrica usa un ícono propio. Tocá la animación para pausarla o reanudarla.
 
-1. En **Entrenar → Nueva**, escribí el nombre y añadí los ejercicios en orden. Tocá los valores de cada ejercicio para configurar series, repeticiones y descanso. Usá 0 min y 0 s para desactivarlo.
+1. En **Entrenar → Crear rutina**, escribí el nombre y añadí los ejercicios en orden. Tocá los valores de cada ejercicio para configurar series, repeticiones y descanso. Usá 0 min y 0 s para desactivarlo.
 2. Guardá la rutina y tocala para empezar. Ingresá los kilos y las repeticiones reales antes de registrar cada serie. Usá 0 kg para ejercicios sin carga externa. El peso se registra tal como lo escribís, sin multiplicarlo por dos aunque uses dos mancuernas.
 3. El descanso se calcula con la hora de finalización. Podés saltarlo y seguir con el siguiente ejercicio. El aviso de fin aparece dentro de la app. Al salir se conserva el entrenamiento en curso.
 4. Tocá **Finalizar → Guardar**. En **Progreso** elegí un ejercicio. El récord es la carga máxima de una serie. El gráfico muestra los máximos de hasta ocho sesiones recientes y debajo se conserva el historial completo. El volumen es la suma de los kilos por las repeticiones de cada serie.
