@@ -2,7 +2,7 @@
 
 Registrá tus series, controlá el descanso y compará tus marcas por ejercicio. RataGym funciona sin conexión y guarda el historial en tu teléfono.
 
-**[Descargar RataGym 0.3.0 para Android](https://github.com/leitolml1/RataGym_App/raw/refs/heads/main/RataGym.apk)** · [Guía de instalación](docs/INSTALACION.md) · [Compilar desde el código](docs/COMPILAR.md)
+**[Descargar RataGym 0.5.0 para Android](RataGym.apk)** · [Guía de instalación](docs/INSTALACION.md) · [Compilar desde el código](docs/COMPILAR.md)
 
 Android 9 o posterior · ARM64 · APK de prueba firmada · 42,5 MiB
 
@@ -14,9 +14,35 @@ Android 9 o posterior · ARM64 · APK de prueba firmada · 42,5 MiB
 
 Las capturas muestran datos de ejemplo del emulador. La pantalla de inicio corresponde a la versión 0.2 y la de progreso a la 0.3.
 
+## Mis rutinas
+
+En **Nueva** o **Editar rutina**, tocá **Añadir ejercicios**. Tocá una fila o mantenela presionada para marcarla. Volvé a tocarla para quitarla de la selección. Podés buscar, cambiar de zona y abrir la técnica con el ícono de información sin perder lo marcado. El botón inferior indica cuántos ejercicios vas a añadir. Confirmá una sola vez y ajustá los objetivos de cada ejercicio desde el editor. Al terminar, tocá **Guardar rutina**.
+
+El detalle muestra las zonas musculares y las series totales por zona. Cada ejercicio aparece una vez, bajo la primera zona indicada por el catálogo. Los números conservan la posición en la que vas a entrenar, incluso si alternás zonas.
+
+<p align="center">
+  <img src="docs/img/rutina.png" alt="Rutina de empuje separada en pecho, hombros y brazos" width="265">
+  &nbsp;
+  <img src="docs/img/seleccion.png" alt="Selector con tres ejercicios marcados entre distintos filtros" width="265">
+</p>
+
+## Registrar el peso y el cardio
+
+**Fuerza.** En una sesión, debajo de **Peso levantado (kg)**, tocá **+2,5**, **+5** o **+10** para sumar kilos. Los tres botones de abajo restan las mismas cantidades. Desde cero, dos toques en +10 y uno en +2,5 dejan 22,5 kg. También podés escribir el valor. Revisá las repeticiones y tocá **Registrar serie** para guardar el peso y comenzar el descanso. Para corregir una serie usá el lápiz, incluso desde el historial.
+
+En el editor de rutinas podés elegir un **Peso inicial** por ejercicio. Dejalo vacío para recuperar el último peso registrado. La próxima serie parte del peso de la anterior.
+
+**Cardio.** En **Añadir ejercicios → Cardio**, elegí bicicleta estática, cinta de correr o escalera eléctrica. Cada máquina tiene un objetivo editable de 10 minutos por defecto. Durante la sesión, ajustá los minutos realizados con los botones de 1 y 5 minutos o escribilos. Tocá **Registrar minutos**. Si repetís la misma máquina, indicá el total de la sesión y tocá **Actualizar minutos**. El nuevo total reemplaza al anterior. En **Progreso** podés ver y corregir los minutos por máquina. El tiempo de sesión mide el tiempo transcurrido en la app desde que empezaste el entrenamiento.
+
+<p align="center">
+  <img src="docs/img/peso.png" alt="Press de banca con los seis botones para ajustar el peso y el botón Registrar serie" width="265">
+  &nbsp;
+  <img src="docs/img/cardio.png" alt="Registro de minutos en bicicleta estática" width="265">
+</p>
+
 ## Tu primer entrenamiento
 
-Si querés probar la app ahora, tocá **Empuje → Empezar entrenamiento**. También hay rutinas de tirón y piernas que podés editar. Para armar la tuya, buscá entre 549 ejercicios en español por nombre, músculo o equipo. Hay 514 animaciones WebP de un modelo 3D. Tocá la animación para pausarla o reanudarla.
+Si querés probar la app ahora, tocá **Empuje → Empezar entrenamiento**. También hay rutinas de tirón y piernas que podés editar. Para armar la tuya, buscá entre 550 ejercicios en español por nombre, músculo o equipo. Hay 514 animaciones WebP de un modelo 3D. La escalera eléctrica usa un ícono propio. Tocá la animación para pausarla o reanudarla.
 
 1. En **Entrenar → Nueva**, escribí el nombre y añadí los ejercicios en orden. Tocá los valores de cada ejercicio para configurar series, repeticiones y descanso. Usá 0 min y 0 s para desactivarlo.
 2. Guardá la rutina y tocala para empezar. Ingresá los kilos y las repeticiones reales antes de registrar cada serie. Usá 0 kg para ejercicios sin carga externa. El peso se registra tal como lo escribís, sin multiplicarlo por dos aunque uses dos mancuernas.
@@ -25,7 +51,7 @@ Si querés probar la app ahora, tocá **Empuje → Empezar entrenamiento**. Tamb
 
 Los registros son locales y se pierden si se borran los datos o se desinstala la app. No se incluyen sesiones simuladas.
 
-## Perfil y correcciones en la versión 0.3
+## Perfil y correcciones
 
 - En **Progreso → Mi perfil**, podés guardar tu peso, altura y contextura. Cada entrenamiento nuevo conserva el peso corporal al comienzo. La carga relativa es el peso máximo externo de ese ejercicio dividido por el peso corporal de ese día. Si falta alguno, se omite. La altura y la contextura son datos descriptivos.
 - En una sesión activa o en **Progreso → Historial**, tocá el lápiz al lado de cualquier serie para corregir kilos, repeticiones y descanso programado. El volumen y las estadísticas se recalculan. Las series de versiones anteriores muestran el descanso como desconocido hasta que lo completes.

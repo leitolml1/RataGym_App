@@ -4,6 +4,10 @@ import java.util.*;
 
 // One exercise in one session. All weights are in hundredths of a kilogram.
 final class Performance {
+    static int adjustMass(int current,int delta) {
+        return Math.max(0,Math.min(200000,current+delta));
+    }
+
     long peak,volume;
     int reps,sets;
     final Map<Integer,Integer> weightAtReps=new TreeMap<>();

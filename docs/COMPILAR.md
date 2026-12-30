@@ -4,7 +4,7 @@ Si solo querés usar la aplicación, seguí la [guía de instalación](INSTALACI
 
 ## Herramientas
 
-Estas son las versiones usadas para construir RataGym 0.3.0 en Windows x64.
+Estas son las versiones usadas para construir RataGym 0.5.0 en Windows x64.
 
 - Git, Python 3.14 y PowerShell 7.
 - [Blood](https://github.com/anomalyco/blood) 0.0.25, LLVM y herramientas de compilación de MSVC x64 con el SDK de Windows. Usá una terminal con el entorno de compilación x64 de Visual Studio cargado para las pruebas de escritorio.
@@ -48,18 +48,19 @@ if ((git -C $catalog rev-parse HEAD) -ne "2e71b32c9f78c1c9302772638204fbfafae1e8
 python scripts/catalog.py
 ```
 
-El importador genera `assets/exercises.json`, las imágenes, las animaciones y los créditos bajo `RATAGYM_BUILD`. Comprueba que haya 549 ejercicios y 514 animaciones.
+El importador genera `assets/exercises.json`, las imágenes, las animaciones y los créditos bajo `RATAGYM_BUILD`. Comprueba que haya 549 ejercicios y 514 animaciones. La app añade la escalera eléctrica al cargar el catálogo, para un total de 550 ejercicios.
 
 ## 3. Validar el motor y las estadísticas
 
 ```powershell
 blood check
 blood test
-javac -encoding UTF-8 -d build\stat-tests android\java\com\ratagym\app\Performance.java scripts\PerformanceTest.java
+javac -encoding UTF-8 -d build\stat-tests android\java\com\ratagym\app\Performance.java android\java\com\ratagym\app\RoutineExercises.java scripts\PerformanceTest.java scripts\RoutineExercisesTest.java
 java -ea -cp build\stat-tests com.ratagym.app.PerformanceTest
+java -ea -cp build\stat-tests com.ratagym.app.RoutineExercisesTest
 ```
 
-Esperá seis pruebas aprobadas de Blood y el mensaje `Performance checks passed`. Si algún comando falla, resolvé el error antes de empaquetar.
+Esperá ocho pruebas aprobadas de Blood y los mensajes `Performance checks passed` y `Routine checks passed`. Si algún comando falla, resolvé el error antes de empaquetar.
 
 ## 4. Crear y verificar la APK
 

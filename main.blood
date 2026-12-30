@@ -11,6 +11,12 @@ pub struct Entry {
 }
 
 @derive(std.Json)
+pub struct Cardio {
+    id: str
+    minutes: u64
+}
+
+@derive(std.Json)
 pub struct Workout {
     title: str
     plan: Vec<str>
@@ -22,6 +28,7 @@ pub struct Workout {
     reps: u64
     body100: u64
     sets: Vec<Entry>
+    cardio: Vec<Cardio>
 }
 
 @derive(std.Json)
@@ -68,6 +75,23 @@ fn correct(mut w: Workout, slot: u64, id: str, mass: u64, reps: u64, pause: u64,
     true
 }
 
+// Save the total for each machine once per session, independently of lifting sets.
+fn save_cardio(mut w: Workout, id: str, minutes: u64) -> bool {
+    if w.started == 0 || !w.plan.contains(id) || minutes > 1440 { return false }
+    if id != "wger-1615" && id != "wger-1618" && id != "rg-stairs" { return false }
+    let fresh = Vec.new<Cardio>()
+    let found = false
+    for item in w.cardio {
+        if item.id == id { found = true } else {
+            fresh.push(Cardio { id: item.id.clone(), minutes: item.minutes })
+        }
+    }
+    if w.ended != 0 && (!found || minutes == 0) { return false }
+    if minutes > 0 { fresh.push(Cardio { id: id.clone(), minutes }) }
+    w.cardio = move fresh
+    true
+}
+
 fn update(mut w: Workout, action: str, id: str, a: u64, b: u64, now: u64) -> bool {
     if w.ended != 0 || now == 0 || w.plan.len() > 100 || w.seconds > 600 { return false }
     if action == "start" {
@@ -104,7 +128,7 @@ fn update(mut w: Workout, action: str, id: str, a: u64, b: u64, now: u64) -> boo
         } else if action == "skip" {
             w.rest = 0
         } else if action == "finish" {
-            if w.sets.is_empty() { return false }
+            if w.sets.is_empty() && w.cardio.is_empty() { return false }
             w.rest = 0
             w.ended = std.num.max(now, w.started)
         } else {
@@ -117,7 +141,9 @@ fn update(mut w: Workout, action: str, id: str, a: u64, b: u64, now: u64) -> boo
 
 fn process(input: str) -> str fails { std.json.Bad } {
     let q = std.json.decode<Request>(input)?
-    if q.action == "correct" {
+    if q.action == "cardio" {
+        if !save_cardio(mut q.state, q.id, q.a) { return "" }
+    } else if q.action == "correct" {
         if !correct(mut q.state, q.slot, q.id, q.a, q.b, q.pause, q.now) { return "" }
     } else if !update(mut q.state, q.action, q.id, q.a, q.b, q.now) { return "" }
     std.json.encode<Workout>(q.state)
@@ -135,7 +161,7 @@ pub fn workout_apply(input: [u8], mut output: [u8]) -> u64 {
 pub fn main() -> u8 { 0u8 }
 
 fn demo() -> Workout {
-    Workout { title: "Día 1", plan: ["curl"], started: 0, ended: 0, seconds: 90, rest: 0, volume: 0, reps: 0, body100: 0, sets: [] }
+    Workout { title: "Día 1", plan: ["curl"], started: 0, ended: 0, seconds: 90, rest: 0, volume: 0, reps: 0, body100: 0, sets: [], cardio: [] }
 }
 
 test "workout lifecycle, precision and editing" {
@@ -221,4 +247,37 @@ test "rest belongs to its own exercise and preserves elapsed time" {
     assert w.rest == 0
     assert correct(mut w, 0, "curl", 500, 8, 120, 45)
     assert w.rest == 0
+}
+
+test "independent cardio minutes and corrections after finish" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 1)
+    assert !save_cardio(mut w, "curl", 15)
+    assert !save_cardio(mut w, "rg-stairs", 10)
+    assert update(mut w, "add", "wger-1615", 0, 0, 2)
+    assert update(mut w, "add", "wger-1618", 0, 0, 2)
+    assert update(mut w, "add", "rg-stairs", 0, 0, 2)
+    assert save_cardio(mut w, "wger-1615", 15)
+    assert save_cardio(mut w, "wger-1618", 20)
+    assert save_cardio(mut w, "rg-stairs", 10)
+    assert save_cardio(mut w, "wger-1615", 25)
+    assert !save_cardio(mut w, "rg-stairs", 1441)
+    assert w.cardio.len() == 3 && w.cardio[2].minutes == 25
+    assert save_cardio(mut w, "rg-stairs", 0)
+    assert update(mut w, "finish", "", 0, 0, 20)
+    assert !save_cardio(mut w, "rg-stairs", 10)
+    assert save_cardio(mut w, "wger-1618", 30)
+    assert w.cardio.len() == 2 && w.cardio[1].minutes == 30
+    assert w.volume == 0 && w.reps == 0 && w.ended == 20
+}
+
+test "cardio does not change strength volume or timer" {
+    let w = demo()
+    assert update(mut w, "start", "", 0, 0, 1)
+    assert update(mut w, "log", "curl", 1750, 8, 20)
+    assert update(mut w, "add", "rg-stairs", 0, 0, 21)
+    assert save_cardio(mut w, "rg-stairs", 12)
+    assert w.volume == 14000 && w.reps == 8 && w.rest == 110
+    assert update(mut w, "finish", "", 0, 0, 500)
+    assert w.cardio[0].minutes == 12 && w.sets.len() == 1
 }

@@ -21,7 +21,8 @@ public final class MainActivity extends TrainingForms {
     JSONObject draft;
     String query="", region="Todos";
     int listOffset;
-    static final String[] ZONES={"Todos","Pecho","Espalda","Piernas","Brazos","Hombros","Tronco"};
+    RoutineExercises.Selection selection;
+    static final String[] ZONES={"Todos","Cardio","Pecho","Espalda","Piernas","Brazos","Hombros","Tronco"};
 
     final Handler handler=new Handler(Looper.getMainLooper());
     final Runnable tick=new Runnable(){
@@ -155,9 +156,13 @@ public final class MainActivity extends TrainingForms {
             if(i<3 && contains(ids,covers[i])) cover=covers[i];
             thumb(item,cover,58);space(item,13);
             LinearLayout meta=flex(item);single(title(meta,p.optString("title"),17));space(meta,5);
-            int total=0;
-            for(int j=0;j<ids.length();j++)total+=goal(p,ids.optString(j)).optInt("sets");
-            note(meta,exercises(ids.length())+"   ·   "+series(total));
+            int total=0,duration=0;
+            for(int j=0;j<ids.length();j++){
+                JSONObject target=goal(p,ids.optString(j));
+                total+=target.optInt("sets");
+                duration+=target.optInt("minutes");
+            }
+            note(meta,exercises(ids.length())+(total>0?"   ·   "+series(total):"")+(duration>0?"   ·   "+duration+" min":""));
             add(item,icon("next",DIM),22,22);click(item,()->routine(index));space(body,10);
         }
         add(body,btn("Entrenamiento libre",false,()->browse(0,true)),F,W);
@@ -170,7 +175,7 @@ public final class MainActivity extends TrainingForms {
     void about(){
         page(this::home);header("RataGym");space(body,16);
         title(body,"Tu registro local",22);
-        note(body,"Versión 0.3 · Motor Blood. Tus rutinas y entrenamientos se guardan en este dispositivo. Al desinstalar la app se borran.");
+        note(body,"Versión 0.5 · Motor Blood. Tus rutinas y entrenamientos se guardan en este dispositivo. Al desinstalar la app se borran.");
         space(body,24);title(body,"Ejercicios y licencias",20);space(body,8);
         TextView credits=note(body,"open-exercises-3d 1.2.0 (CC BY-SA 4.0), de wger, Everkinetic y exercises-dataset. Modelo de Z-Anatomy (Gauthier Kervyn) y BodyParts3D, © The Database Center for Life Science. Selección y formato en español adaptados para RataGym. Algunas traducciones son automáticas.\n\nhttps://github.com/yupipi93/open-exercises-3d");
         credits.setTextIsSelectable(true);
@@ -185,12 +190,34 @@ public final class MainActivity extends TrainingForms {
     void routine(int index){
         JSONObject p=gym.routines.optJSONObject(index);
         page(this::home);action(header(p.optString("title")),"edit","Editar rutina",()->editor(index));
-        space(body,12);label(body,"Series × repeticiones   ·   Descanso");
-        JSONArray ids=p.optJSONArray("ids");space(body,8);
+        JSONArray ids=p.optJSONArray("ids");
+        List<String> zones=new ArrayList<>();
         for(int i=0;i<ids.length();i++){
-            String id=ids.optString(i);
-            exerciseRow(body,id,goalText(goal(p,id)),()->detail(id,()->routine(index),null,null));line(body);
+            JSONObject x=gym.catalog.get(ids.optString(i));
+            zones.add(RoutineExercises.zone(x.optString("region"),x.optString("muscles")));
         }
+        space(body,8);note(body,"Los números indican el orden de entrenamiento.");
+        for(Map.Entry<String,List<Integer>> group:RoutineExercises.sections(zones).entrySet()){
+            space(body,18);
+            LinearLayout heading=row(body);
+            add(heading,text(group.getKey(),19,TEXT,true),0,W,1);
+            boolean timed=group.getKey().equals("Cardio");
+            int total=0;
+            for(int pos:group.getValue())total+=goal(p,ids.optString(pos)).optInt(timed?"minutes":"sets");
+            add(heading,text(timed?total+" min":series(total),13,DIM,false),W,W);
+            space(body,8);
+            LinearLayout section=col(body);
+            section.setBackground(bg(CARD,18));pad(section,12,3);
+            for(int pos:group.getValue()){
+                if(section.getChildCount()>0)line(section);
+                String id=ids.optString(pos);
+                LinearLayout item=row(section);
+                add(item,text(""+(pos+1),14,DIM,true),27,42);
+                LinearLayout content=flex(item);
+                exerciseRow(content,id,goalText(goal(p,id)),()->detail(id,()->routine(index),null,null));
+            }
+        }
+        space(body,10);
         link(body,"Editar rutina",()->editor(index));
         add(footer(),btn("Empezar entrenamiento",true,()->start(p)),F,W);
     }
@@ -204,7 +231,9 @@ public final class MainActivity extends TrainingForms {
         EditText name=add(body,input("Ej. Torso del lunes",draft.optString("title"),InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES),F,W);
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(45)});
         watch(name,()->put(draft,"title",name.getText().toString()));
-        space(body,22);label(body,"Ejercicios en orden");space(body,8);
+        space(body,18);
+        add(body,btn("＋  Añadir ejercicios",false,()->browse(1,true)),F,W);
+        space(body,18);label(body,"Ejercicios en orden");space(body,8);
         JSONArray ids=draft.optJSONArray("ids");
         for(int i=0;i<ids.length();i++){
             int ix=i;String id=ids.optString(i);
@@ -219,7 +248,7 @@ public final class MainActivity extends TrainingForms {
             TextView change=btn(goalText(goal(draft,id))+"    ✎",false,()->configure(draft,id,this::edit));
             change.setTextColor(ACCENT);add(item,change,F,W);space(body,10);
         }
-        add(body,btn("＋  Añadir ejercicio",false,()->browse(1,true)),F,W);
+        if(ids.length()==0)note(body,"Elegí varios ejercicios juntos. Después podés ajustar las series y el descanso de cada uno.");
         if(draftIndex>=0)link(body,"Eliminar rutina",()->confirm("¿Eliminar esta rutina?","Eliminar",()->{
             gym.routines.remove(draftIndex);gym.savePlans();home();
         })).setTextColor(RED);
@@ -233,12 +262,17 @@ public final class MainActivity extends TrainingForms {
         }),F,W);
     }
     void configure(JSONObject plan,String id,Runnable done) {
+        if(cardio(id)){durationDialog(id,plan,-1,done);return;}
         JSONObject g=goal(plan,id);int s=g.optInt("rest");
         LinearLayout content=box(false);pad(content,20,14);
         LinearLayout a=row(content);
         EditText sets=field(a,"Series",""+g.optInt("sets"),NUMBER);space(a,10);
         EditText reps=field(a,"Reps.",""+g.optInt("reps"),NUMBER);
-        space(content,22);title(content,"Descanso entre series",16);space(content,10);
+        space(content,16);
+        EditText target=massField(row(content),"Peso inicial (kg)",g.has("kg100")?kg(g.optInt("kg100")):"");
+        target.setHint("Último peso registrado");
+        weightButtons(content,target);
+        space(content,20);title(content,"Descanso entre series",16);space(content,10);
         LinearLayout b=row(content);
         EditText minutes=field(b,"Minutos",""+s/60,NUMBER);space(b,10);
         EditText seconds=field(b,"Segundos",""+s%60,NUMBER);
@@ -249,19 +283,53 @@ public final class MainActivity extends TrainingForms {
             int n=number(sets),r=number(reps);
             if(n<1 || n>99){sets.setError("1 a 99");return;}
             if(r<1 || r>9999){reps.setError("1 a 9999");return;}
+            int initial=target.length()==0?-1:parseMass(target,false);
+            if(initial<0 && target.length()!=0)return;
             int total=parseRest(minutes,seconds,false);
             if(total<0)return;
             if(plan==gym.currentPlan && total!=s && !gym.command("rest",id,total,0)){toast("No se pudo cambiar el descanso");return;}
+            if(initial<0)g.remove("kg100");else put(g,"kg100",initial);
             put(g,"sets",n);put(g,"reps",r);put(g,"rest",total);
             if(plan==gym.currentPlan)gym.persist();
             d.dismiss();done.run();
         });
     }
+    void cancelSelection(){
+        if(selection.count()==0){selection=null;edit();return;}
+        confirm("¿Descartar la selección de ejercicios?","Descartar",()->{selection=null;edit();});
+    }
+    void addSelection(){
+        if(selection.count()==0)return;
+        JSONArray ids=draft.optJSONArray("ids");
+        for(String id:selection.additions()){
+            ids.put(id);
+            goal(draft,id);
+        }
+        selection=null;
+        edit();
+    }
+    void previewSelection(String id){
+        Runnable backToPicker=()->browse(1,false);
+        if(selection.inRoutine(id)){detail(id,backToPicker,null,null);return;}
+        detail(id,backToPicker,selection.checked(id)?"Quitar de la selección":"Seleccionar ejercicio",()->{
+            if(!selection.toggle(id)){toast("Máximo 100 ejercicios por rutina");return;}
+            backToPicker.run();
+        });
+    }
     // mode 0: library, 1: routine editor, 2: running workout
     void browse(int mode,boolean reset) {
-        if(reset){region="Todos";query="";listOffset=0;}
-        page(mode==1?this::edit:mode==2?this::session:null);
-        header(mode==0?"Ejercicios":"Añadir ejercicio");space(body,12);
+        boolean picking=mode==1;
+        if(reset){
+            region="Todos";query="";listOffset=0;
+            if(picking){
+                List<String> current=new ArrayList<>();
+                JSONArray ids=draft.optJSONArray("ids");
+                for(int i=0;i<ids.length();i++)current.add(ids.optString(i));
+                selection=new RoutineExercises.Selection(current);
+            }
+        }
+        page(picking?this::cancelSelection:mode==2?this::session:null);
+        header(picking?"Añadir ejercicios":mode==0?"Ejercicios":"Añadir ejercicio");space(body,12);
         EditText search=add(body,input("Buscar ejercicio, músculo o equipo",query,InputType.TYPE_CLASS_TEXT),F,W);
         space(body,14);
         HorizontalScrollView hs=add(body,new HorizontalScrollView(this),F,W);hs.setHorizontalScrollBarEnabled(false);
@@ -273,6 +341,15 @@ public final class MainActivity extends TrainingForms {
         body.setPadding(dp(18),dp(12),dp(18),dp(7));add(root,body,F,W);
         add(root,list,F,0,1);pad(list,18,0);
         if(mode==0) nav(1);
+        TextView apply=picking?add(footer(),btn("",true,this::addSelection),F,W):null;
+        Runnable updateButton=()->{
+            int n=selection.count();
+            apply.setEnabled(n>0);
+            apply.setText(n==0?"Seleccioná uno o más ejercicios":"Añadir "+exercises(n));
+            apply.setBackground(bg(n==0?TILE:ACCENT,15));
+            apply.setTextColor(n==0?DIM:INK);
+        };
+        if(picking)updateButton.run();
         ArrayList<String> matches=new ArrayList<>();
         BaseAdapter adapter=new BaseAdapter(){
             public int getCount(){return matches.size();}
@@ -284,24 +361,53 @@ public final class MainActivity extends TrainingForms {
                     row=box(true);pad(row,0,9);
                     thumb(row,getItem(i),60);space(row,13);
                     LinearLayout info=flex(row);title(info,"",16);space(info,5);single(note(info,""));
-                    add(row,icon("next",DIM),19,19);
+                    if(picking){
+                        ImageView infoIcon=add(row,icon("info",DIM),44,48);
+                        pad(infoIcon,11,13);
+                        TextView mark=add(row,text("",17,INK,true),28,28);
+                        mark.setGravity(Gravity.CENTER);
+                        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    }else add(row,icon("next",DIM),19,19);
                 }
                 String id=getItem(i);JSONObject x=gym.catalog.get(id);
                 setThumb((ImageView)row.getChildAt(0),id);
                 LinearLayout info=(LinearLayout)row.getChildAt(2);
                 ((TextView)info.getChildAt(0)).setText(x.optString("name"));
-                ((TextView)info.getChildAt(2)).setText(x.optString("region")+"   ·   "+x.optString("equipment"));
+                boolean existing=picking && selection.inRoutine(id);
+                String areas=x.optString("region");
+                if(areas.isEmpty())areas=RoutineExercises.zone(areas,x.optString("muscles"));
+                ((TextView)info.getChildAt(2)).setText(existing?"Ya está en la rutina":areas+"   ·   "+x.optString("equipment"));
+                if(picking){
+                    ImageView infoIcon=(ImageView)row.getChildAt(3);
+                    infoIcon.setContentDescription("Ver técnica de "+name(id));
+                    click(infoIcon,()->{
+                        listOffset=list.getFirstVisiblePosition();
+                        previewSelection(id);
+                    });
+                    infoIcon.setFocusable(false);
+                    boolean chosen=selection.checked(id);
+                    TextView mark=(TextView)row.getChildAt(4);
+                    GradientDrawable circle=bg(chosen?ACCENT:existing?TILE:BG,14);
+                    if(!chosen && !existing)circle.setStroke(dp(2),DIM);
+                    mark.setBackground(circle);
+                    mark.setText(chosen || existing?"✓":"");
+                    mark.setTextColor(existing?DIM:INK);
+                    row.setContentDescription(name(id)+(existing?", ya en la rutina":chosen?", seleccionado":", sin seleccionar"));
+                    row.setActivated(chosen);
+                }
                 return row;
             }
         };
         list.setAdapter(adapter);
         Runnable filter=()->{
-            String term=fold(query.trim());matches.clear();
+            String[] words=fold(query.trim()).split(" +");matches.clear();
             for(String id:gym.catalog.keySet()){
                 JSONObject x=gym.catalog.get(id);
-                if(!region.equals("Todos")&&!x.optString("region").contains(region))continue;
+                String areas=x.optString("region");
+                if(areas.isEmpty())areas=RoutineExercises.zone(areas,x.optString("muscles"));
+                if(!region.equals("Todos")&&!areas.contains(region))continue;
                 boolean include=true;
-                for(String word:term.split(" +"))if(!gym.keywords.get(id).contains(word))include=false;
+                for(String word:words)if(!gym.keywords.get(id).contains(word))include=false;
                 if(include) matches.add(id);
             }
             Collections.sort(matches,(a,b)->name(a).compareToIgnoreCase(name(b)));
@@ -318,16 +424,22 @@ public final class MainActivity extends TrainingForms {
             if(z.equals(region))hs.post(()->hs.scrollTo(Math.max(0,t.getLeft()-dp(36)),0));
         }
         watch(search,()->{query=search.getText().toString();listOffset=0;filter.run();});filter.run();
+        if(picking){
+            AdapterView.OnItemClickListener toggle=(p,v,i,key)->{
+                String id=matches.get(i);
+                if(selection.inRoutine(id)){toast("Ya está en la rutina");return;}
+                if(!selection.toggle(id)){toast("Máximo 100 ejercicios por rutina");return;}
+                adapter.notifyDataSetChanged();updateButton.run();
+            };
+            list.setOnItemClickListener(toggle);
+            list.setOnItemLongClickListener((p,v,i,key)->{toggle.onItemClick(p,v,i,key);return true;});
+            return;
+        }
         list.setOnItemClickListener((p,v,i,key)->{
             listOffset=list.getFirstVisiblePosition();
             String id=matches.get(i);
-            detail(id,()->browse(mode,false),mode==1?"Añadir a la rutina":gym.active!=null?"Añadir al entrenamiento":"Entrenar ahora",()->{
-                if(mode==1){
-                    JSONArray ids=draft.optJSONArray("ids");
-                    if(contains(ids,id)){toast("El ejercicio ya está en la rutina");return;}
-                    if(ids.length()>=100){toast("Máximo 100 ejercicios");return;}
-                    ids.put(id);edit();configure(draft,id,this::edit);
-                }else if(gym.active!=null) {
+            detail(id,()->browse(mode,false),gym.active!=null?"Añadir al entrenamiento":"Entrenar ahora",()->{
+                if(gym.active!=null) {
                     JSONArray ids=gym.active.optJSONArray("plan");
                     if(contains(ids,id)){
                         for(int j=0;j<ids.length();j++) if(ids.optString(j).equals(id))gym.index=j;
@@ -342,11 +454,12 @@ public final class MainActivity extends TrainingForms {
         JSONObject x=gym.catalog.get(id);space(body,10);
         demo(body,id,244);space(body,16);label(body,x.optString("region"));
         space(body,6);title(body,name(id),24);space(body,8);
-        note(body,x.optString("muscles")+"   ·   "+x.optString("equipment"));
+        note(body,(x.optString("muscles").isEmpty()?"":x.optString("muscles")+"   ·   ")+x.optString("equipment"));
         if(!x.optString("secondary").isEmpty())note(body,"También trabaja "+x.optString("secondary").toLowerCase(ES));
-        space(body,20);title(body,"Cómo hacerlo",19);space(body,12);
+        space(body,20);title(body,STAIRS.equals(id)?"Registro de cardio":"Cómo hacerlo",19);space(body,12);
         JSONArray steps=x.optJSONArray("steps");
-        if(steps.length()==0)note(body,"Este ejercicio no tiene instrucciones disponibles.");
+        if(STAIRS.equals(id))note(body,"Indicá los minutos que hiciste en la escalera. Podés editar el total al terminar.");
+        else if(steps.length()==0)note(body,"Este ejercicio no tiene instrucciones disponibles.");
         for(int i=0;i<steps.length();i++){
             LinearLayout item=row(body);item.setGravity(Gravity.TOP);
             add(item,text(""+(i+1),16,ACCENT,true),30,W);
@@ -358,7 +471,8 @@ public final class MainActivity extends TrainingForms {
             JSONObject c=credits.optJSONObject(key);
             if(c.has("author"))note(body,(key.equals("name")?"Nombre":"Pasos")+" · "+c.optString("author")+" · "+c.optString("license")+(c.optString("status").equals("machine")?" · Traducción automática":"")).setTextSize(12);
         }
-        if(gym.last(id,false)!=null) link(body,"Ver progreso del ejercicio",()->exerciseProgress(id,byExercise().get(id),()->detail(id,prev,action,go)));
+        if(cardio(id) && hasCardioHistory(id))link(body,"Ver progreso de cardio",()->cardioHistory(id,()->detail(id,prev,action,go)));
+        else if(gym.last(id,false)!=null) link(body,"Ver progreso del ejercicio",()->exerciseProgress(id,byExercise().get(id),()->detail(id,prev,action,go)));
         if(go!=null)add(footer(),btn(action,true,go),F,W);
     }
     void select(int i){gym.index=i;gym.persist();session();}
@@ -368,8 +482,8 @@ public final class MainActivity extends TrainingForms {
         String id=gym.selected();JSONObject goal=goal(gym.currentPlan,id);
         LinearLayout top=header(w.optString("title"));
         elapsed=add(top,text(time(Math.max(0,now()-w.optLong("started"))),14,DIM,true),W,W);
-        link(top,sets.length()>0?"Finalizar":"Salir",()->{
-            if(sets.length()==0) confirm("¿Descartar esta sesión vacía?","Descartar",()->{gym.discard();home();});
+        link(top,hasRecords(w)?"Finalizar":"Salir",()->{
+            if(!hasRecords(w)) confirm("¿Descartar esta sesión vacía?","Descartar",()->{gym.discard();home();});
             else confirm("¿Guardar y finalizar el entrenamiento?","Guardar",()->{
                 if(gym.command("finish","",0,0))summary(gym.history.length()-1,this::home);
                 else toast("No se pudo guardar");
@@ -388,7 +502,7 @@ public final class MainActivity extends TrainingForms {
         if(gym.index>0)action(chooser,"back","Anterior",()->select(gym.index-1));
         if(gym.index+1<ids.length())action(chooser,"next","Siguiente",()->select(gym.index+1));
         action(chooser,"plus","Añadir ejercicio",()->browse(2,true));
-        demo(body,id,175);
+        demo(body,id,cardio(id)?155:126);
         space(body,10);LinearLayout heading=row(body);
         add(heading,text(name(id),20,TEXT,true),0,W,1);
         action(heading,"info","Ver técnica",()->detail(id,this::session,null,null));
@@ -400,11 +514,27 @@ public final class MainActivity extends TrainingForms {
         add(config,icon("edit",DIM),18,18);
         click(config,()->configure(gym.currentPlan,id,this::session));
         space(body,16);
+        if(cardio(id))cardioForm(id,w,goal,ids);
+        else strengthForm(id,goal,ids,sets,n);
+        link(body,"Descartar entrenamiento",()->confirm("¿Descartar la sesión y sus registros?","Descartar",()->{gym.discard();home();})).setTextColor(RED);
+        restBar=row(root);restBar.setBackgroundColor(CARD);pad(restBar,10,8);
+        add(restBar,btn("−15 s",false,()->adjust(-15)),W,W);
+        LinearLayout clock=flex(restBar);clock.setGravity(Gravity.CENTER);
+        add(clock,text("DESCANSO",11,DIM,true),W,W);
+        long remaining=w.optLong("rest")-now();
+        countdown=add(clock,text(time(Math.max(remaining,0)),21,TEXT,true),W,W);
+        add(restBar,btn("+15 s",false,()->adjust(15)),W,W);space(restBar,6);
+        link(restBar,"Saltar",()->{if(gym.command("skip","",0,0))restBar.setVisibility(View.GONE);});
+        if(remaining<=0)restBar.setVisibility(View.GONE);
+    }
+    void strengthForm(String id,JSONObject goal,JSONArray ids,JSONArray sets,int n){
         LinearLayout enter=row(body);
         JSONObject prev=gym.last(id,true);
-        EditText mass=massField(enter,"Peso (kg)",prev==null?"0":kg(prev.optInt("kg100")));
+        int initial=n==0 && goal.has("kg100")?goal.optInt("kg100"):prev==null?0:prev.optInt("kg100");
+        EditText mass=massField(enter,"Peso levantado (kg)",kg(initial));
         space(enter,12);
         EditText reps=field(enter,"Repeticiones",""+(n>0?prev.optInt("reps"):goal.optInt("reps")),NUMBER);
+        weightButtons(body,mass);
         Runnable save=()->record(id,mass,reps);
         space(body,12);
         add(body,btn("Registrar serie "+(n+1)+(n<goal.optInt("sets")?" de "+goal.optInt("sets"):" extra"),true,save),F,W);
@@ -430,16 +560,33 @@ public final class MainActivity extends TrainingForms {
                 if(gym.command("remove","",ix,0))session();
             }));
         }
-        link(body,"Descartar entrenamiento",()->confirm("¿Descartar la sesión y sus series?","Descartar",()->{gym.discard();home();})).setTextColor(RED);
-        restBar=row(root);restBar.setBackgroundColor(CARD);pad(restBar,10,8);
-        add(restBar,btn("−15 s",false,()->adjust(-15)),W,W);
-        LinearLayout clock=flex(restBar);clock.setGravity(Gravity.CENTER);
-        add(clock,text("DESCANSO",11,DIM,true),W,W);
-        long remaining=w.optLong("rest")-now();
-        countdown=add(clock,text(time(Math.max(remaining,0)),21,TEXT,true),W,W);
-        add(restBar,btn("+15 s",false,()->adjust(15)),W,W);space(restBar,6);
-        link(restBar,"Saltar",()->{if(gym.command("skip","",0,0))restBar.setVisibility(View.GONE);});
-        if(remaining<=0)restBar.setVisibility(View.GONE);
+    }
+    void cardioForm(String id,JSONObject workout,JSONObject goal,JSONArray ids){
+        int recorded=minutes(workout,id);
+        EditText field=minuteField(body,"Minutos realizados",recorded>0?recorded:goal.optInt("minutes"));
+        space(body,14);
+        add(body,btn(recorded>0?"Actualizar minutos":"Registrar minutos",true,()->{
+            int amount=parseMinutes(field);
+            if(amount<0)return;
+            if(!gym.saveMinutes(-1,id,amount)){toast("No se pudieron guardar los minutos");return;}
+            root.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            session();toast(amount+" min guardados");
+        }),F,W);
+        if(recorded>0){
+            space(body,14);
+            LinearLayout row=row(body);
+            add(row,text(recorded+" min registrados",17,TEXT,true),0,W,1);
+            action(row,"close","Quitar minutos",()->confirm("¿Quitar los minutos de esta actividad?","Quitar",()->{
+                if(gym.saveMinutes(-1,id,0))session();
+            }));
+            note(body,"El valor reemplaza el total de esta máquina en la sesión.");
+            if(gym.index+1<ids.length()){
+                space(body,10);
+                add(body,btn("Siguiente ejercicio  →",false,()->select(gym.index+1)),F,W);
+            }
+        }
+        space(body,12);
+        note(body,"Cardio acumulado en la sesión   ·   "+minutes(workout,null)+" min");
     }
     void adjust(int seconds){
         if(gym.active.optLong("rest")<=now())return;
@@ -574,16 +721,74 @@ public final class MainActivity extends TrainingForms {
             }
         }
     }
+    boolean hasCardioHistory(String id){
+        for(int i=0;i<gym.history.length();i++)if(minutes(gym.history.optJSONObject(i),id)>0)return true;
+        return false;
+    }
+    void cardioHistory(String id,Runnable prev){
+        page(prev);header("Progreso de cardio");
+        space(body,14);title(body,name(id),23);space(body,14);
+        int total=0,latest=0,best=0;
+        List<Integer> sessions=new ArrayList<>();
+        for(int i=0;i<gym.history.length();i++){
+            int value=minutes(gym.history.optJSONObject(i),id);
+            if(value>0){total+=value;latest=value;best=Math.max(value,best);sessions.add(i);}
+        }
+        LinearLayout stats=row(card(body));
+        stat(stats,"Total",total+" min");stat(stats,"Última",latest+" min");stat(stats,"Máximo",best+" min");
+        space(body,20);label(body,"Minutos por sesión");space(body,10);
+        for(int i=sessions.size()-1;i>=0;i--){
+            int index=sessions.get(i);
+            JSONObject w=gym.history.optJSONObject(index);
+            int value=minutes(w,id);
+            LinearLayout item=row(body);
+            add(item,text(date(w.optLong("ended"),"d MMM yyyy  ·  HH:mm"),14,DIM,false),0,W,1);
+            add(item,text(value+" min",16,TEXT,true),W,W);
+            action(item,"edit","Editar minutos",()->durationDialog(id,null,index,()->cardioHistory(id,prev)));
+            LinearLayout bar=row(body);bar.setBackground(bg(TILE,4));
+            add(bar,new View(this),0,6,value).setBackground(bg(TEXT,4));
+            if(value<best)add(bar,new Space(this),0,6,best-value);
+            space(body,10);
+        }
+    }
+    void cardioSummary(JSONObject w,int index,Runnable refresh){
+        int total=minutes(w,null);
+        if(total==0)return;
+        LinearLayout section=card(body);title(section,"Cardio   ·   "+total+" min",18);
+        for(String id:MACHINES){
+            int value=minutes(w,id);
+            if(value==0)continue;
+            space(section,10);
+            LinearLayout item=row(section);thumb(item,id,44);space(item,10);
+            LinearLayout info=flex(item);title(info,name(id),15);note(info,value+" min");
+            action(item,"edit","Editar minutos",()->durationDialog(id,null,index,refresh));
+        }
+        space(body,12);
+    }
     void progress(){
         page(null);link(header("Progreso"),"Mi perfil",()->profile(this::progress));space(body,15);
-        JSONArray h=gym.history;int n=h.length();long total=0;int sets=0;
+        JSONArray h=gym.history;int n=h.length();long total=0,cardioMinutes=0;int sets=0;
         for(int i=0;i<n;i++){
-            JSONObject w=h.optJSONObject(i);total+=w.optLong("volume");sets+=w.optJSONArray("sets").length();
+            JSONObject w=h.optJSONObject(i);total+=w.optLong("volume");sets+=w.optJSONArray("sets").length();cardioMinutes+=minutes(w,null);
         }
         LinearLayout panel=card(body);LinearLayout values=row(panel);
         stat(values,"Sesiones",""+n);stat(values,"Series",""+sets);stat(values,"Vol. (kg)",kg(total));
-        if(n>0) {
-            space(body,24);title(body,"Por ejercicio",20);space(body,6);
+        if(cardioMinutes>0){
+            space(body,22);title(body,"Cardio   ·   "+cardioMinutes+" min",20);space(body,6);
+            for(String id:MACHINES){
+                int latest=0;long totalMinutes=0;
+                for(int i=0;i<n;i++){
+                    int amount=minutes(h.optJSONObject(i),id);
+                    if(amount>0){latest=amount;totalMinutes+=amount;}
+                }
+                if(totalMinutes>0){
+                    exerciseRow(body,id,"Última "+latest+" min   ·   Total "+totalMinutes+" min",()->cardioHistory(id,this::progress));
+                    line(body);
+                }
+            }
+        }
+        if(sets>0) {
+            space(body,24);title(body,"Fuerza por ejercicio",20);space(body,6);
             Map<String,ArrayList<Point>> stats=byExercise();
             ArrayList<String> keys=new ArrayList<>(stats.keySet());
             Collections.sort(keys,(a,b)->Long.compare(stats.get(b).get(stats.get(b).size()-1).when,stats.get(a).get(stats.get(a).size()-1).when));
@@ -594,13 +799,15 @@ public final class MainActivity extends TrainingForms {
             }
         }
         space(body,24);title(body,"Historial",20);space(body,12);
-        if(n==0)note(body,"Al finalizar tu primer entrenamiento vas a ver acá tus series, pesos y repeticiones.");
+        if(n==0)note(body,"Al finalizar tu primer entrenamiento vas a ver acá tus series, pesos y minutos de cardio.");
         for(int i=n-1;i>=0;i--){
             int index=i;JSONObject w=h.optJSONObject(i);
             LinearLayout r=row(body);pad(r,0,12);LinearLayout info=flex(r);
             label(info,date(w.optLong("ended"),"d MMM yyyy  ·  HH:mm"));space(info,6);
             title(info,w.optString("title"),18);space(info,5);
-            note(info,series(w.optJSONArray("sets").length())+"   ·   "+kg(w.optLong("volume"))+" kg   ·   "+time(w.optLong("ended")-w.optLong("started")));
+            int count=w.optJSONArray("sets").length(),duration=minutes(w,null);
+            String strength=count==0?"":series(count)+"   ·   "+kg(w.optLong("volume"))+" kg   ·   ";
+            note(info,strength+(duration>0?duration+" min de cardio   ·   ":"")+time(w.optLong("ended")-w.optLong("started")));
             add(r,icon("next",DIM),22,22);line(body);click(r,()->summary(index,this::progress));
         }
         nav(2);
@@ -611,9 +818,12 @@ public final class MainActivity extends TrainingForms {
         label(body,date(w.optLong("ended"),"d 'de' MMMM yyyy  ·  HH:mm"));
         space(body,8);title(body,w.optString("title"),26);space(body,14);
         LinearLayout panel=card(body),r=row(panel);
-        stat(r,"Tiempo",time(w.optLong("ended")-w.optLong("started")));
-        stat(r,"Reps.",""+w.optInt("reps"));stat(r,"Vol. (kg)",kg(w.optLong("volume")));
+        stat(r,"Tiempo de sesión",time(w.optLong("ended")-w.optLong("started")));
+        if(sets.length()>0){
+            stat(r,"Reps.",""+w.optInt("reps"));stat(r,"Vol. (kg)",kg(w.optLong("volume")));
+        }
         space(body,20);
+        cardioSummary(w,index,()->summary(index,prev));
         JSONArray ids=w.optJSONArray("plan");
         for(int i=0;i<ids.length();i++){
             String id=ids.optString(i);

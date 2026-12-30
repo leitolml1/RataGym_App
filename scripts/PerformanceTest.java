@@ -2,6 +2,12 @@ package com.ratagym.app;
 
 public class PerformanceTest {
     public static void main(String[] args) {
+        int weight=0;
+        for(int step:new int[]{1000,500,250,250,-500})weight=Performance.adjustMass(weight,step);
+        assert weight==1500;
+        assert Performance.adjustMass(125,-250)==0;
+        assert Performance.adjustMass(199999,1000)==200000;
+        assert Performance.adjustMass(1234,250)==1484;
         Performance old=new Performance(), current=new Performance();
         old.record(5000,10);
         old.record(5500,6);

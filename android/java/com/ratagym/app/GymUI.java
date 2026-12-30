@@ -128,7 +128,11 @@ abstract class GymUI extends Activity {
     static String time(long s) {return String.format(Locale.ROOT,"%02d:%02d",s/60,s%60);}
     static String date(long epoch,String fmt) {return new SimpleDateFormat(fmt,ES).format(new Date(epoch*1000));}
     static String rest(int s) {return s==0?"Sin descanso":time(s)+" min";}
-    static String goalText(JSONObject g) {return g.optInt("sets")+" × "+g.optInt("reps")+"   ·   "+rest(g.optInt("rest"));}
+    static String goalText(JSONObject g) {
+        if(g.has("minutes"))return g.optInt("minutes")+" min";
+        String mass=g.has("kg100")?kg(g.optInt("kg100"))+" kg   ·   ":"";
+        return mass+g.optInt("sets")+" × "+g.optInt("reps")+"   ·   "+rest(g.optInt("rest"));
+    }
     String name(String id) {return gym.catalog.get(id).optString("name");}
     Bitmap bitmap(String path) {
         if(path.isEmpty()) return null;
@@ -144,6 +148,7 @@ abstract class GymUI extends Activity {
         setThumb(i,id);return i;
     }
     void setThumb(ImageView i,String id) {
+        if(Engine.STAIRS.equals(id)){i.setImageResource(drawable("ic_stairs"));return;}
         Bitmap b=bitmap(gym.catalog.get(id).optString("thumb"));
         if(b!=null) i.setImageBitmap(b);else i.setImageResource(drawable("ic_gym"));
     }
@@ -151,6 +156,7 @@ abstract class GymUI extends Activity {
         JSONObject x=gym.catalog.get(id);
         ImageView image=add(l,new ImageView(this),F,height);
         image.setContentDescription(name(id));image.setBackground(bg(0xff262626,20));pad(image,10,10);
+        if(Engine.STAIRS.equals(id)){setThumb(image,id);return;}
         if(!x.has("preview")) {image.setVisibility(View.GONE);return;}
         try {
             Drawable d=ImageDecoder.decodeDrawable(ImageDecoder.createSource(getAssets(),x.optString("preview")));

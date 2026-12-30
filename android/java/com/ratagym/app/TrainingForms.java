@@ -37,6 +37,69 @@ abstract class TrainingForms extends GymUI {
         field.setError(profile?"Ingresá un peso positivo en kg o dejá el campo vacío":"De 0 a 2000 kg, hasta 2 decimales");
         return -1;
     }
+    void weightButtons(LinearLayout parent,EditText input) {
+        for(int sign:new int[]{1,-1}){
+            space(parent,7);
+            LinearLayout buttons=row(parent);
+            for(int step:new int[]{250,500,1000}){
+                if(buttons.getChildCount()>0)space(buttons,7);
+                String amount=kg(step)+" kg";
+                TextView button=btn((sign==1?"+":"−")+amount,false,()->{
+                    int current=input.length()==0?0:parseMass(input,false);
+                    if(current<0)return;
+                    int result=Performance.adjustMass(current,sign*step);
+                    input.setError(null);
+                    input.setText(kg(result));input.setSelection(input.length());
+                });
+                button.setContentDescription((sign>0?"Sumar ":"Restar ")+amount);
+                button.setTextColor(sign>0?TEXT:DIM);
+                button.setBackground(bg(sign>0?0xff343434:0xff202020,12));
+                pad(button,2,4);button.setMinHeight(dp(46));
+                button.setAutoSizeTextTypeUniformWithConfiguration(11,15,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+                single(button);add(buttons,button,0,46,1);
+            }
+        }
+    }
+    int parseMinutes(EditText field) {
+        int value=number(field);
+        if(value<1||value>1440){field.setError("De 1 a 1440 minutos");return -1;}
+        return value;
+    }
+    EditText minuteField(LinearLayout parent,String label,int value){
+        EditText input=field(row(parent),label,""+value,NUMBER);
+        space(parent,8);
+        LinearLayout buttons=row(parent);
+        for(int step:new int[]{-5,-1,1,5}){
+            if(buttons.getChildCount()>0)space(buttons,6);
+            TextView b=btn((step>0?"+":"−")+Math.abs(step),false,()->{
+                int v=Math.min(1440,Math.max(1,Math.max(0,number(input))+step));
+                input.setError(null);input.setText(""+v);input.setSelection(input.length());
+            });
+            b.setContentDescription((step>0?"Sumar ":"Restar ")+Math.abs(step)+" min");
+            add(buttons,b,0,48,1);
+        }
+        return input;
+    }
+    void durationDialog(String id,JSONObject plan,int historyIndex,Runnable saved){
+        boolean editing=plan==null;
+        int value=editing?minutes(gym.history.optJSONObject(historyIndex),id):goal(plan,id).optInt("minutes");
+        LinearLayout content=box(false);pad(content,20,16);
+        EditText field=minuteField(content,editing?"Minutos realizados":"Objetivo en minutos",value);
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(name(id)).setView(wrap(content))
+            .setNegativeButton("Cancelar",null).setPositiveButton("Guardar",null).create();
+        d.show();
+        d.getButton(-1).setOnClickListener(v->{
+            int amount=parseMinutes(field);
+            if(amount<0)return;
+            if(editing){
+                if(!gym.saveMinutes(historyIndex,id,amount)){toast("No se pudieron guardar los minutos");return;}
+            }else{
+                put(goal(plan,id),"minutes",amount);
+                if(plan==gym.currentPlan)gym.persist();
+            }
+            d.dismiss();saved.run();
+        });
+    }
     int parseRest(EditText minutes,EditText seconds,boolean optional) {
         boolean emptyMin=minutes.length()==0,emptySec=seconds.length()==0;
         if(optional && emptyMin && emptySec)return UNKNOWN_REST;
@@ -83,6 +146,7 @@ abstract class TrainingForms extends GymUI {
         LinearLayout values=row(content);
         EditText weight=massField(values,"Peso (kg)",kg(e.optInt("kg100")));space(values,10);
         EditText reps=field(values,"Reps.",""+e.optInt("reps"),NUMBER);
+        weightButtons(content,weight);
         space(content,18);title(content,"Descanso programado",16);space(content,10);
         int pause=e.optInt("pause",UNKNOWN_REST);
         boolean unknown=pause==UNKNOWN_REST;

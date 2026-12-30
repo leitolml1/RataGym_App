@@ -18,6 +18,27 @@ final class Engine {
     final JSONArray routines, history;
     JSONObject active, currentPlan;
     int index;
+    static final String STAIRS="rg-stairs";
+    static final String[] MACHINES={"wger-1618","wger-1615",STAIRS};
+    static boolean cardio(String id) {
+        for(String machine:MACHINES)if(machine.equals(id))return true;
+        return false;
+    }
+    static int minutes(JSONObject workout,String id) {
+        int sum=0;
+        JSONArray activities=workout.optJSONArray("cardio");
+        if(activities!=null)for(int i=0;i<activities.length();i++){
+            JSONObject item=activities.optJSONObject(i);
+            if(id==null||id.equals(item.optString("id")))sum+=item.optInt("minutes");
+        }
+        return sum;
+    }
+    static boolean hasRecords(JSONObject workout){
+        return workout.optJSONArray("sets").length()>0 || minutes(workout,null)>0;
+    }
+    boolean saveMinutes(int historyIndex,String id,int minutes){
+        return run("cardio",id,minutes,0,historyIndex,0,0);
+    }
     JSONObject profile;
     static final int UNKNOWN_REST = 601;
 
@@ -28,6 +49,7 @@ final class Engine {
 
     // Keep legacy records usable without inventing old weights or timer settings.
     static void upgrade(JSONObject workout) {
+        if(!workout.has("cardio"))put(workout,"cardio",new JSONArray());
         if(!workout.has("body100")) put(workout,"body100",0);
         JSONArray sets=workout.optJSONArray("sets");
         for(int i=0;i<sets.length();i++){
@@ -53,7 +75,9 @@ final class Engine {
     }
     static JSONObject goal(JSONObject plan, String id) {
         JSONObject goals = plan.optJSONObject("goals");
-        if (!goals.has(id)) put(goals,id,obj("sets",3,"reps",10,"rest",90));
+        if(cardio(id)){
+            if(!goals.has(id)||!goals.optJSONObject(id).has("minutes"))put(goals,id,obj("minutes",10));
+        }else if (!goals.has(id)) put(goals,id,obj("sets",3,"reps",10,"rest",90));
         return goals.optJSONObject(id);
     }
     static String fold(String s) {
@@ -70,9 +94,12 @@ final class Engine {
     Engine(Context c) throws IOException, JSONException {
         storage=c.getSharedPreferences("gym-v1",Context.MODE_PRIVATE);
         JSONArray list=new JSONArray(read(c,"exercises.json"));
+        list.put(obj("id",STAIRS,"name","Escalera eléctrica","alias","Escaladora StairMaster Stair climber",
+                     "equipment","Máquina","steps",new JSONArray(),"credits",obj("name",obj(),"steps",obj())));
         for(int i=0;i<list.length();i++) {
             JSONObject x=list.getJSONObject(i);
             String id=x.getString("id");
+            if(cardio(id))put(x,"region","Cardio");
             catalog.put(id,x);
             keywords.put(id,fold(x.optString("name")+" "+x.optString("alias")+" "+x.optString("muscles")+" "+x.optString("equipment")+" "+x.optString("region")));
         }
@@ -108,7 +135,7 @@ final class Engine {
         currentPlan=copy(routine);
         index=0;
         active=obj("title",routine.optString("title"),"plan",routine.optJSONArray("ids"),"started",0,"ended",0,
-                   "body100",profile.optInt("body100"),"seconds",90,"rest",0,"volume",0,"reps",0,"sets",new JSONArray());
+                   "body100",profile.optInt("body100"),"seconds",90,"rest",0,"volume",0,"reps",0,"sets",new JSONArray(),"cardio",new JSONArray());
         if(command("start","",0,0)) return true;
         active=null; currentPlan=null;
         return false;

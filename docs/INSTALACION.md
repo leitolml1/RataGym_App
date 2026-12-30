@@ -1,12 +1,12 @@
 # Instalar RataGym en Android
 
-**[Descargar RataGym.apk](https://github.com/leitolml1/RataGym_App/raw/refs/heads/main/RataGym.apk)** · [Volver al README](../README.md)
+**[Descargar RataGym.apk](../RataGym.apk)** · [Volver al README](../README.md)
 
-La versión 0.3.0 ocupa 42,5 MiB y requiere Android 9 o posterior con procesador y sistema ARM64 (`arm64-v8a`). Es una compilación de prueba firmada. El catálogo y las animaciones ya están incluidos.
+La versión 0.5.0 ocupa 42,5 MiB y requiere Android 9 o posterior con procesador y sistema ARM64 (`arm64-v8a`). Es una compilación de prueba firmada. El catálogo y las animaciones ya están incluidos.
 
 ## Desde el celular
 
-1. Abrí el enlace de descarga en el navegador. Si GitHub te pide iniciar sesión, usá una cuenta con acceso al repositorio. También podés abrir [el archivo en GitHub](../RataGym.apk) y elegir **Download raw file**.
+1. Copiá la APK al celular o abrí el enlace de descarga de esta versión. En GitHub, elegí **Download raw file**. Si te pide iniciar sesión, usá una cuenta con acceso al repositorio.
 2. En **Descargas**, abrí **RataGym.apk**. Si bajaste un ZIP con el código, volvé al enlace de la APK.
 3. Si Android pide autorización para instalar desde esa aplicación, comprobá el origen y habilitá el permiso para el navegador o gestor de archivos que estés usando. Mantené Play Protect activo. Los nombres de los menús pueden variar según el fabricante. [Ayuda de Android](https://support.google.com/android/answer/9457058?hl=es-419)
 4. Tocá **Instalar** y luego **Abrir**. Si habilitaste un permiso temporal, podés retirarlo en **Ajustes → Aplicaciones → Acceso especial → Instalar apps desconocidas**.
@@ -14,7 +14,7 @@ La versión 0.3.0 ocupa 42,5 MiB y requiere Android 9 o posterior con procesador
 
 ## Actualizar sin perder el historial
 
-Abrí la nueva APK en el mismo teléfono y elegí **Actualizar**. La instalación debe usar el mismo paquete (`com.ratagym.app`) y la misma firma. Se probó en un emulador la actualización de 0.2.0 a 0.3.0 con una sesión guardada.
+Abrí la nueva APK en el mismo teléfono y elegí **Actualizar**. La instalación debe usar el mismo paquete (`com.ratagym.app`) y la misma firma. En el emulador se probaron las actualizaciones de 0.2.0 a 0.3.0, de 0.3.0 a 0.4.0 y de 0.4.0 a 0.5.0.
 
 **No desinstales RataGym ni borres sus datos si querés conservar tus registros.** El perfil, las rutinas y el historial se guardan en el dispositivo. No hay sincronización en la nube ni exportación de respaldo en esta versión.
 
@@ -29,13 +29,13 @@ Abrí la nueva APK en el mismo teléfono y elegí **Actualizar**. La instalació
 
 ## Verificar el archivo en Windows
 
-Para comprobar la descarga de la versión 0.3.0, abrí PowerShell en la carpeta que contiene la APK y ejecutá lo siguiente.
+Para comprobar la descarga de la versión 0.5.0, abrí PowerShell en la carpeta que contiene la APK y ejecutá lo siguiente.
 
 ```powershell
 (Get-FileHash .\RataGym.apk -Algorithm SHA256).Hash
 ```
 
-El resultado para la APK incluida en esta versión es `94A670353A9ED518B5603508D7992C70D613B6CD58654166175ACC810B9F655D`.
+El resultado para la APK incluida en esta versión es `F5E8161A8CB336F45F459C9868C5F7492361A959ACDFDC4637443E327FC8DFB8`.
 
 ## Instalación opcional por USB
 
